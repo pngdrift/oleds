@@ -12,11 +12,12 @@ import (
 	"os/signal"
 	"syscall"
 	"time"
+	"github.com/golang/freetype/truetype"
 	"github.com/waxdred/go-i2c-oled"
 	"github.com/waxdred/go-i2c-oled/ssd1306"
 	"golang.org/x/image/font"
-	"golang.org/x/image/font/basicfont"
 	"golang.org/x/image/math/fixed"
+	"golang.org/x/image/font/gofont/goregular"
 )
 
 type Stat struct {
@@ -46,11 +47,15 @@ func main() {
 		panic(err)
 	}
 	defer oled.Close()
-
+	fnt, err := truetype.Parse(goregular.TTF)
+	face := truetype.NewFace(fnt, &truetype.Options{
+		Size: 12,
+		DPI:  102,
+	})
 	drawer := &font.Drawer{
 		Dst:  oled.Img,
 		Src:  &image.Uniform{color.White},
-		Face: basicfont.Face7x13,
+		Face: face,//basicfont.Face7x13,
 		Dot:  fixed.Point26_6{fixed.Int26_6(0 * 64), fixed.Int26_6(0 * 64)},
 	}
 
@@ -76,24 +81,25 @@ func main() {
 					offsetX = 0;
 				}
 				initialX := fixed.Int26_6(offsetX * 64)
-				drawer.Dot.Y = fixed.Int26_6((10 +offsetY)* 64)
+				drawer.Dot.Y = fixed.Int26_6((12 + offsetY)* 64)
 				draw.Draw(oled.Img, oled.Img.Bounds(), blackUniform, image.Point{}, draw.Src)
 				
 				// TODO find better command for cpu
-				stat.Cpu = executeCmd("bash", "-c", "vmstat 1 2 | tail -1 | awk '{printf \"cpu_usage=%.0f%%\", 100 - $15}'")
+				stat.Cpu = executeCmd("bash", "-c", "vmstat 1 2 | tail -1 | awk '{printf \"cpu_usg=%.0f%%\", 100 - $15}'")
 				stat.Temp = executeCmd("bash", "-c", "vcgencmd measure_temp")
 				stat.Mem = executeCmd("bash", "-c", "free -m | awk 'NR==2{printf \"mem=%.2f GB\", $3/1024}'")
-				stat.Disk = executeCmd("bash", "-c", "df -h | awk '$NF==\"/\"{printf \"disk=%d/%dGB %s\", $3,$2,$5}'")
+				// stat.Disk = executeCmd("bash", "-c", "df -h | awk '$NF==\"/\"{printf \"disk=%d/%dGB %s\", $3,$2,$5}'")
+				stat.Disk = executeCmd("bash", "-c", "df -h | awk '$NF==\"/\"{printf \"disk=%d/%dGB\", $3,$2}'")
 				
 				drawer.Dot.X = initialX
 				drawer.DrawString(stat.Cpu)
-				drawer.Dot.Y += fixed.Int26_6(14 * 64)
+				drawer.Dot.Y += fixed.Int26_6(17 * 64)
 				drawer.Dot.X = initialX
 				drawer.DrawString(stat.Temp[:len(stat.Temp)-1])
-				drawer.Dot.Y += fixed.Int26_6(14 * 64)
+				drawer.Dot.Y += fixed.Int26_6(17 * 64)
 				drawer.Dot.X = initialX
 				drawer.DrawString(stat.Mem)
-				drawer.Dot.Y += fixed.Int26_6(14 * 64)
+				drawer.Dot.Y += fixed.Int26_6(17 * 64)
 				drawer.Dot.X = initialX
 				drawer.DrawString(stat.Disk)
 				oled.Draw()
